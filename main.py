@@ -4,6 +4,8 @@ import torch.nn.functional as F
 import torchvision
 import torchvision.transforms as transforms
 import matplotlib.pyplot as plt
+from pgd_attack import pgd_attack
+
 
 # -----------------------------
 # 1. Modèle simple
@@ -37,7 +39,8 @@ test_loader = torch.utils.data.DataLoader(
 # -----------------------------
 model = SimpleNN()
 # model.load_state_dict(torch.load("mnist_model.pth", map_location="cpu")) # Pour présentation vidéo enlever en fonction de si on veut montrer attaque
-model.load_state_dict(torch.load("mnist_model_robust.pth"))  # Pour présentation vidéo enlever en fonction de si on veut montrer attaque + protection
+# model.load_state_dict(torch.load("mnist_model_robust.pth"))  # Pour présentation vidéo enlever en fonction de si on veut montrer attaque + protection
+model.load_state_dict(torch.load("mnist_model_pgd_robust.pth")) # Entrainement modèle contre attaque PGD
 model.eval()
 
 # -----------------------------
@@ -67,8 +70,18 @@ for image, label in test_loader:
     loss.backward()
 
     gradient = image.grad.data
-    adv_image = fgsm_attack(image, epsilon, gradient)
+#   adv_image = fgsm_attack(image, epsilon, gradient) # à décommenter si on veut générer attaque par FGSM
 
+    adv_image = pgd_attack(                           # à décommenter si on veut générer attaque par FGSM
+        model,
+        image,
+        label,
+        epsilon=0.3,
+        alpha=0.01,
+        num_iter=40
+    )
+
+    # Prédiction sur l'image adversariale
     adv_output = model(adv_image)
     adv_pred = adv_output.argmax(dim=1)
 
